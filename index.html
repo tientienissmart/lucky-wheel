@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>隨機轉盤</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#f2f2f7;--card:#fff;--blue:#007aff;--red:#ff3b30;
+  --t1:#1c1c1e;--t2:#636366;--t3:#8e8e93;--sep:#f2f2f7;
+}
+body{
+  font-family:-apple-system,'SF Pro Display','Helvetica Neue',sans-serif;
+  background:var(--bg);min-height:100svh;padding-bottom:60px;
+  -webkit-font-smoothing:antialiased;color:var(--t1);
+}
+
+/* top bar */
+.topbar{background:var(--card);padding:52px 20px 16px;text-align:center;
+  border-bottom:1px solid rgba(0,0,0,.07);}
+.topbar h1{font-size:27px;font-weight:800;letter-spacing:-.5px;}
+.topbar p{font-size:13px;color:var(--t3);margin-top:3px;}
+
+/* wheel area */
+.wheel-area{display:flex;flex-direction:column;align-items:center;padding:22px 16px 0;}
+.ptr{
+  width:0;height:0;
+  border-left:13px solid transparent;
+  border-right:13px solid transparent;
+  border-top:26px solid var(--red);
+  filter:drop-shadow(0 2px 6px rgba(255,59,48,.45));
+  margin-bottom:-3px;z-index:2;position:relative;
+  transform-origin:top center;
+}
+.ptr.bounce{animation:bounce .4s ease-out;}
+@keyframes bounce{
+  0%{transform:scaleY(1.5) scaleX(.7);}
+  55%{transform:scaleY(.85) scaleX(1.1);}
+  100%{transform:scaleY(1) scaleX(1);}
+}
+#cvs{border-radius:50%;display:block;
+  box-shadow:0 12px 40px rgba(0,0,0,.16),0 2px 6px rgba(0,0,0,.08);}
+.spin-btn{
+  margin-top:18px;width:68px;height:68px;border-radius:50%;border:none;
+  background:linear-gradient(145deg,#34aadc,var(--blue));
+  color:#fff;font-size:15px;font-weight:700;letter-spacing:.3px;
+  cursor:pointer;box-shadow:0 6px 20px rgba(0,122,255,.42);
+  transition:transform .12s,box-shadow .12s;-webkit-appearance:none;
+}
+.spin-btn:active{transform:scale(.91);box-shadow:0 3px 10px rgba(0,122,255,.28);}
+.spin-btn:disabled{opacity:.38;pointer-events:none;}
+
+/* result */
+.result-card{
+  margin:16px 16px 0;background:var(--card);border-radius:20px;
+  padding:15px 24px;text-align:center;box-shadow:0 1px 10px rgba(0,0,0,.07);
+  min-height:60px;display:flex;align-items:center;justify-content:center;
+}
+.result-text{font-size:19px;font-weight:600;color:var(--t1);}
+.result-card.pop .result-text{animation:popIn .5s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes popIn{from{transform:scale(.55);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+/* card */
+.card{margin:14px 16px 0;background:var(--card);border-radius:20px;
+  box-shadow:0 1px 10px rgba(0,0,0,.06);overflow:hidden;}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;
+  padding:14px 18px 12px;border-bottom:1px solid var(--sep);}
+.card-title{font-size:16px;font-weight:600;}
+.card-hint{font-size:12px;color:var(--t3);}
+
+/* item rows */
+.ilist{padding:4px 12px;}
+.irow{display:flex;align-items:center;gap:7px;padding:8px 0;
+  border-bottom:1px solid var(--sep);}
+.irow:last-child{border-bottom:none;}
+.cdot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.ninp{
+  flex:1;min-width:0;padding:9px 11px;
+  border:1.5px solid #e5e5ea;border-radius:10px;
+  font-size:15px;color:var(--t1);background:#f9f9fb;
+  outline:none;-webkit-appearance:none;font-family:inherit;
+}
+.ninp:focus{border-color:var(--blue);background:#fff;}
+.wctrl{display:flex;align-items:center;background:var(--bg);
+  border-radius:10px;flex-shrink:0;}
+.wb{width:32px;height:34px;background:none;border:none;
+  font-size:21px;font-weight:300;color:var(--blue);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  -webkit-appearance:none;}
+.wb:active{background:#e5e5ea;border-radius:10px;}
+.wn{width:22px;text-align:center;font-size:14px;font-weight:600;
+  color:var(--t1);pointer-events:none;}
+.del{width:26px;height:26px;border-radius:50%;border:none;
+  background:var(--red);color:#fff;font-size:12px;font-weight:700;
+  cursor:pointer;flex-shrink:0;display:flex;align-items:center;
+  justify-content:center;-webkit-appearance:none;}
+.del:active{filter:brightness(.82);}
+.add-row{padding:10px 12px 14px;border-top:1px solid var(--sep);}
+.add-btn{
+  width:100%;padding:12px;background:none;
+  border:1.5px dashed #c7c7cc;border-radius:12px;
+  font-size:15px;font-weight:600;color:var(--blue);
+  cursor:pointer;-webkit-appearance:none;font-family:inherit;
+}
+.add-btn:active{background:var(--bg);}
+
+/* notice & footer */
+.notice{margin:12px 16px 0;padding:12px 16px;
+  background:#fffbeb;border:1px solid #f59f00;border-radius:14px;
+  font-size:12.5px;color:#7d5e00;line-height:1.6;}
+.footer{text-align:center;color:var(--t3);font-size:12px;
+  margin-top:12px;padding:0 20px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>🎡 隨機轉盤</h1>
+  <p>依權重抽選 · 自動記錄設定</p>
+</div>
+
+<div class="wheel-area">
+  <div class="ptr" id="ptr"></div>
+  <canvas id="cvs"></canvas>
+  <button class="spin-btn" id="spinBtn">旋轉</button>
+</div>
+
+<div class="result-card" id="rc">
+  <span class="result-text" id="rt">按「旋轉」開始！</span>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <span class="card-title">✏️ 編輯項目</span>
+    <span class="card-hint">數字 = 出現機率</span>
+  </div>
+  <div class="ilist" id="ilist"></div>
+  <div class="add-row">
+    <button class="add-btn" id="addBtn">＋ 新增項目</button>
+  </div>
+</div>
+
+<div class="notice" id="notice" style="display:none">
+  ⚠️ 目前在「快速查看」中開啟，<strong>設定無法儲存</strong>。<br>
+  請點右上角「分享」→「在 Safari 中開啟」，再「加入主畫面」即可永久保留設定。
+</div>
+<p class="footer" id="fn">💾 修改即自動儲存，下次開啟保留設定</p>
+
+<script>
+'use strict';
+
+const PAL=['#FF6B6B','#FF9F43','#FECA57','#1DD1A1',
+           '#54A0FF','#FF9FF3','#5F27CD','#48DBFB',
+           '#EE5A24','#10AC84','#F368E0','#2E86AB'];
+
+let items=[], spinning=false, curA=0, rafId=null, lastWin=-1, hasLS=false;
+const KEY='wheel_v5';
+
+/* storage */
+function initLS(){
+  try{localStorage.setItem('_t','1');localStorage.removeItem('_t');hasLS=true;}catch(_){}
+}
+function load(){
+  initLS();
+  if(hasLS){try{const s=localStorage.getItem(KEY);if(s)items=JSON.parse(s);}catch(_){}}
+  if(!Array.isArray(items)||!items.length){
+    items=[{name:'蘋果',weight:3},{name:'香蕉',weight:2},{name:'橘子',weight:1}];
+  }
+}
+function save(){if(!hasLS)return;try{localStorage.setItem(KEY,JSON.stringify(items));}catch(_){}}
+
+/* canvas */
+const cvs=document.getElementById('cvs');
+const ctx=cvs.getContext('2d');
+let CX,CY,R;
+
+function setSize(){
+  const sz=Math.min(300,Math.floor(window.innerWidth-40));
+  cvs.width=cvs.height=sz; CX=CY=sz/2; R=CX-7;
+}
+
+function tw(){return items.reduce((s,it)=>s+Math.max(1,it.weight),0);}
+
+function draw(hi=-1){
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  if(!items.length)return;
+  const total=tw(); let a=curA-Math.PI/2;
+
+  items.forEach((item,i)=>{
+    const w=Math.max(1,item.weight);
+    const sl=(w/total)*2*Math.PI;
+    const col=PAL[i%PAL.length];
+
+    /* segment */
+    ctx.beginPath();ctx.moveTo(CX,CY);
+    ctx.arc(CX,CY,R,a,a+sl);ctx.closePath();
+    ctx.fillStyle=(i===hi)?lighten(col,55):col;
+    ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2.5;ctx.stroke();
+
+    /* label */
+    if(sl>0.13){
+      const mid=a+sl/2, lr=R*.67;
+      const lx=CX+lr*Math.cos(mid), ly=CY+lr*Math.sin(mid);
+      ctx.save();ctx.translate(lx,ly);ctx.rotate(mid+Math.PI/2);
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(255,255,255,.96)';
+      const fsz=sl>.65?15:sl>.35?13:10;
+      ctx.font=`700 ${fsz}px -apple-system`;
+      ctx.shadowColor='rgba(0,0,0,.38)';ctx.shadowBlur=4;
+      const mc=Math.max(1,Math.floor(sl*3.2));
+      const lb=item.name.length>mc?item.name.slice(0,mc-1)+'…':item.name;
+      ctx.fillText(lb,0,0);ctx.restore();
+    }
+    a+=sl;
+  });
+
+  /* cap */
+  ctx.beginPath();ctx.arc(CX,CY,19,0,Math.PI*2);
+  ctx.fillStyle='#fff';ctx.fill();
+  ctx.strokeStyle='#ddd';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.beginPath();ctx.arc(CX,CY,7,0,Math.PI*2);
+  ctx.fillStyle='#c8c8cc';ctx.fill();
+}
+
+function lighten(h,a){
+  return '#'+[1,3,5].map(i=>Math.min(255,parseInt(h.slice(i,i+2),16)+a)
+    .toString(16).padStart(2,'0')).join('');
+}
+
+/* spin */
+function spin(){
+  if(spinning||!items.length)return;
+  spinning=true; lastWin=-1;
+  document.getElementById('spinBtn').disabled=true;
+  document.getElementById('rc').classList.remove('pop');
+  document.getElementById('rt').textContent='🎡 轉動中…';
+
+  /* pick winner by weight */
+  const total=tw(); let r=Math.random()*total, wi=items.length-1;
+  for(let i=0;i<items.length;i++){r-=Math.max(1,items[i].weight);if(r<=0){wi=i;break;}}
+
+  /* angle of winner segment's random interior point */
+  const ws=items.map(it=>Math.max(1,it.weight));
+  let cumA=0;
+  for(let i=0;i<wi;i++)cumA+=(ws[i]/total)*2*Math.PI;
+  const sl=(ws[wi]/total)*2*Math.PI;
+  const tgt=cumA+sl*(.2+Math.random()*.6);
+
+  /* final resting angle: curA = -tgt + 2π·k */
+  const spins=5+Math.floor(Math.random()*4);
+  const k=Math.ceil((curA+spins*2*Math.PI+tgt)/(2*Math.PI));
+  const endA=-tgt+2*Math.PI*k;
+
+  const t0=performance.now(), dur=5000+Math.random()*1500, sA=curA;
+
+  function frame(now){
+    const t=Math.min((now-t0)/dur,1);
+    const ease=1-Math.pow(1-t,4);
+    curA=sA+(endA-sA)*ease; draw();
+    if(t<1){rafId=requestAnimationFrame(frame);}
+    else{
+      curA=endA; spinning=false; lastWin=wi;
+      document.getElementById('spinBtn').disabled=false;
+
+      /* pointer bounce */
+      const ptr=document.getElementById('ptr');
+      ptr.classList.remove('bounce');void ptr.offsetWidth;ptr.classList.add('bounce');
+
+      /* result */
+      const rc=document.getElementById('rc');
+      rc.classList.remove('pop');void rc.offsetWidth;rc.classList.add('pop');
+      document.getElementById('rt').textContent=`🎉 抽中：${items[wi].name}`;
+      draw(wi);
+    }
+  }
+  rafId=requestAnimationFrame(frame);
+}
+
+/* edit UI */
+function render(){
+  const list=document.getElementById('ilist');
+  list.innerHTML='';
+  items.forEach((item,i)=>{
+    const row=document.createElement('div');row.className='irow';
+
+    const dot=document.createElement('div');
+    dot.className='cdot';dot.style.background=PAL[i%PAL.length];
+
+    const inp=document.createElement('input');
+    inp.className='ninp';inp.type='text';inp.value=item.name;
+    inp.placeholder='項目名稱';inp.inputMode='text';
+    inp.addEventListener('input',()=>{items[i].name=inp.value;save();draw(lastWin);});
+
+    const wc=document.createElement('div');wc.className='wctrl';
+    const wm=document.createElement('button');wm.className='wb';wm.type='button';wm.textContent='−';
+    wm.addEventListener('click',()=>{items[i].weight=Math.max(1,items[i].weight-1);save();render();draw(lastWin);});
+    const wn=document.createElement('span');wn.className='wn';wn.textContent=item.weight;
+    const wp=document.createElement('button');wp.className='wb';wp.type='button';wp.textContent='＋';
+    wp.addEventListener('click',()=>{items[i].weight=Math.min(20,items[i].weight+1);save();render();draw(lastWin);});
+    wc.append(wm,wn,wp);
+
+    const del=document.createElement('button');del.className='del';del.type='button';del.textContent='✕';
+    del.addEventListener('click',()=>{
+      if(items.length<=1)return;
+      items.splice(i,1);if(lastWin>=items.length)lastWin=-1;
+      save();render();draw(lastWin);
+    });
+
+    row.append(dot,inp,wc,del);list.appendChild(row);
+  });
+}
+
+function addItem(){
+  items.push({name:'新項目',weight:1});save();render();draw(lastWin);
+  setTimeout(()=>{
+    const ins=document.querySelectorAll('.ninp');
+    const last=ins[ins.length-1];if(last){last.focus();last.select();}
+  },60);
+}
+
+document.getElementById('spinBtn').addEventListener('click',spin);
+document.getElementById('addBtn').addEventListener('click',addItem);
+
+setSize(); load(); render(); draw();
+
+if(!hasLS){
+  document.getElementById('notice').style.display='block';
+  document.getElementById('fn').style.display='none';
+}
+</script>
+</body>
+</html>
